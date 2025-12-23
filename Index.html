@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>Neon Overdrive: Flappy 3D - Salimz Edition</title>
+    <style>
+        /* ==== INTRO ANIMATION STYLES (UPDATED WITH LOGO COLORS) ==== */
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Montserrat:wght@200;400&display=swap');
+
+        :root {
+            /* Logo Gradient Colors */
+            --logo-blue: #008cff;
+            --logo-purple: #bc13fe;
+            --logo-pink: #ff007b;
+            --logo-gradient: linear-gradient(90deg, var(--logo-blue), var(--logo-purple), var(--logo-pink));
+            
+            /* Game Colors */
+            --neon: #00f2ff;
+            --pink: #ff007b;
+        }
+
+        #intro-stage {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 5000;
+            background: radial-gradient(circle at center, #151515 0%, #000 100%);
+            font-family: 'Cinzel', serif;
+            overflow: hidden;
+        }
+
+        .bar {
+            position: absolute;
+            left: 0; width: 100%; height: 10vh;
+            background: #000; z-index: 10;
+            transition: transform 2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bar-top { top: 0; transform: translateY(0); }
+        .bar-bottom { bottom: 0; transform: translateY(0); }
+        .active .bar-top { transform: translateY(-100%); }
+        .active .bar-bottom { transform: translateY(100%); }
+
+        .text-wrap { text-align: center; z-index: 5; }
+        
+        /* Updated Branding with Logo Gradient */
+        .brand {
+            font-size: 14vw; 
+            letter-spacing: 15px;
+            background: var(--logo-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            opacity: 0;
+            filter: blur(20px);
+            transform: scale(1.2);
+            transition: all 5s cubic-bezier(0.1, 0, 0.1, 1);
+            /* Soft glow matching the logo feel */
+            filter: drop-shadow(0 0 15px rgba(188, 19, 254, 0.4));
+        }
+        .active .brand { opacity: 1; filter: blur(0); transform: scale(1); letter-spacing: 25px; }
+
+        .sub-text {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 10px;
+            letter-spacing: 8px;
+            background: var(--logo-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-top: 15px;
+            opacity: 0;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: opacity 3s ease 2s;
+        }
+        .active .sub-text { opacity: 1; }
+
+        .footer-text {
+            position: absolute;
+            bottom: 40px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 400;
+            font-size: 9px;
+            letter-spacing: 6px;
+            color: var(--logo-purple);
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+            text-transform: uppercase;
+            opacity: 0;
+            transition: opacity 4s ease 3.5s;
+            z-index: 15;
+        }
+        .active .footer-text { opacity: 1; }
+
+        #tap-start {
+            position: absolute;
+            color: #fff;
+            font-size: 12px;
+            font-family: 'Montserrat', sans-serif;
+            letter-spacing: 4px;
+            border: 1px solid var(--logo-purple);
+            padding: 14px 28px;
+            background: rgba(188, 19, 254, 0.1);
+            border-radius: 50px;
+            z-index: 20;
+            backdrop-filter: blur(5px);
+            animation: introPulse 2s infinite;
+            cursor: pointer;
+        }
+        @keyframes introPulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; box-shadow: 0 0 20px rgba(188, 19, 254, 0.4); } }
+
+        /* Other Intro Elements */
+        .particles {
+            position: absolute;
+            inset: 0;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            opacity: 0.15;
+            pointer-events: none;
+            animation: dustMove 60s linear infinite;
+        }
+        @keyframes dustMove { from { background-position: 0 0; } to { background-position: 1000px 1000px; } }
+
+        .flare {
+            position: absolute;
+            width: 150%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--logo-blue), #fff, var(--logo-pink), transparent);
+            top: 50%; left: -25%;
+            transform: rotate(-5deg);
+            filter: blur(4px);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .active .flare { animation: flareSweep 4s ease-in-out forwards 0.5s; }
+        @keyframes flareSweep {
+            0% { transform: translateY(100px) scaleX(0.1); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-100px) scaleX(1.2); opacity: 0; }
+        }
+
+        /* ==== ORIGINAL GAME STYLES (UNCHANGED) ==== */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #000; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; color: #fff; }
+        #game-container {
+            display: none;
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 100vh;
+            max-height: 700px;
+            background: #020205;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0, 242, 255, 0.2);
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        .watermark { position: absolute; top: 12px; width: 100%; text-align: center; font-size: 0.75rem; letter-spacing: 4px; color: rgba(0, 242, 255, 0.6); text-shadow: 0 0 8px var(--neon); z-index: 1000; text-transform: uppercase; font-weight: 900; pointer-events: none; }
+        .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(12px); transition: 0.4s; padding: 20px; text-align: center; }
+        .hidden { opacity: 0; pointer-events: none; transform: translateY(20px); }
+        h1 { font-size: 3rem; text-shadow: 0 0 20px var(--neon); letter-spacing: 4px; margin-bottom: 10px; }
+        .btn { width: 80%; padding: 15px; margin: 10px 0; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 900; cursor: pointer; text-transform: uppercase; transition: 0.2s; background: var(--neon); color: #000; }
+        .btn-alt { background: rgba(255,255,255,0.1); color: #fff; }
+        #score-ui { position: absolute; top: 60px; width: 100%; text-align: center; font-size: 4rem; font-weight: 900; color: rgba(255, 255, 255, 0.15); z-index: 10; pointer-events: none; }
+        .setting-box { width: 100%; padding: 20px; background: rgba(255,255,255,0.05); border-radius: 15px; margin: 20px 0; }
+        input[type=range] { width: 100%; accent-color: var(--neon); }
+    </style>
+</head>
+<body>
+
+    <!-- Cinematic Intro Stage -->
+    <div id="intro-stage">
+        <div class="bar bar-top"></div>
+        <div class="bar bar-bottom"></div>
+        <div class="particles"></div>
+        <div class="flare"></div>
+
+        <button id="tap-start" onclick="runIntro()">START EXPERIENCE</button>
+
+        <div class="text-wrap">
+            <h1 class="brand" id="title">SALIMZ</h1>
+            <p class="sub-text" id="sub">A SALIMZ PRODUCT</p>
+        </div>
+
+        <div class="footer-text">THIS PRODUCT IS POWERED BY SALIMZ</div>
+    </div>
+
+    <!-- Original Game Container -->
+    <div id="game-container">
+        <div class="watermark">Powered by Salimz</div>
+        <div id="score-ui">0</div>
+        <canvas id="canvas"></canvas>
+
+        <div id="menu" class="screen">
+            <h1>NEON<br>FLIGHT</h1>
+            <p style="color: #666; margin-bottom: 20px;">BEST: <span id="best-val">0</span></p>
+            <button class="btn" onclick="startGame()">Start Game</button>
+            <button class="btn btn-alt" onclick="toggleSettings(true)">Settings</button>
+        </div>
+
+        <div id="settings" class="screen hidden">
+            <h1>CONTROLS</h1>
+            <div class="setting-box">
+                <div style="display:flex; justify-content: space-between; margin-bottom: 10px;">
+                    <span>SENSITIVITY</span>
+                    <span id="sens-label">100%</span>
+                </div>
+                <input type="range" id="sens-slider" min="6" max="14" step="0.5" value="9">
+            </div>
+            <button class="btn" onclick="toggleSettings(false)">Apply</button>
+        </div>
+
+        <div id="game-over" class="screen hidden">
+            <h1 style="color: var(--pink);">CRASHED</h1>
+            <h2 id="final-score" style="font-size: 3rem; margin: 10px 0;">0</h2>
+            <button class="btn" onclick="startGame()">Try Again</button>
+            <button class="btn btn-alt" onclick="location.reload()">Menu</button>
+        </div>
+    </div>
+
+    <!-- Audio Assets -->
+    <audio id="ambient-audio" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="impact-audio">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" type="audio/mpeg">
+    </audio>
+
+<script>
+    // ==== INTRO LOGIC ====
+    function runIntro() {
+        const btn = document.getElementById('tap-start');
+        const stage = document.getElementById('intro-stage');
+        const ambient = document.getElementById('ambient-audio');
+        const impact = document.getElementById('impact-audio');
+        
+        btn.style.display = 'none';
+        stage.classList.add('active');
+
+        ambient.volume = 0;
+        ambient.play();
+        
+        let vol = 0;
+        let fadeIn = setInterval(() => {
+            if (vol < 0.4) {
+                vol += 0.05;
+                ambient.volume = vol;
+            } else clearInterval(fadeIn);
+        }, 200);
+
+        setTimeout(() => {
+            impact.play();
+            if(navigator.vibrate) navigator.vibrate([100, 50, 100]);
+        }, 100);
+
+        setTimeout(() => {
+            stage.style.transition = "opacity 2.5s ease";
+            stage.style.opacity = "0";
+            
+            setTimeout(() => {
+                stage.style.display = "none";
+                document.getElementById('game-container').style.display = "block";
+                
+                let fadeOut = setInterval(() => {
+                    if(ambient.volume > 0.02) ambient.volume -= 0.02;
+                    else { ambient.pause(); clearInterval(fadeOut); }
+                }, 100);
+            }, 2500);
+        }, 8500);
+    }
+
+    // ==== ORIGINAL GAME CODE (UNCHANGED) ====
+    const sounds = {
+        jump: new Audio("data:audio/wav;base64,UklGRm4AAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAf39/f39/f39/f3+Af4B/gH+Af4B/gH9/f39/f39/f39/f3+AgICAgICAgH+Af4B/f39/f39/f39/f3+AgICAgICAgICAgICAgICAf3+AgIA="),
+        score: new Audio("data:audio/wav;base64,UklGRlQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAf39/f4CAgICAgICAgH9/f39/f39/f39/f39/f39/gICAgICAgICAgICAgICAgH9/f39/f39/f39/f3+AgICAgIA="),
+        crash: new Audio("data:audio/wav;base64,UklGRm4AAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAf39/f39/f39/f3+Af4B/gH+Af4B/gH9/f39/f39/f39/f3+AgICAgICAgH+Af4B/f39/f39/f39/f3+AgICAgICAgICAgICAgICAf3+AgIA="),
+        bgMusic: new Audio("https://assets.mixkit.co/music/preview/mixkit-dreaming-big-31.mp3") 
+    };
+
+    sounds.jump.volume = 0.2; sounds.score.volume = 0.3; sounds.crash.volume = 0.4; sounds.bgMusic.volume = 0.4; sounds.bgMusic.loop = true;
+
+    function playCinematicVoice() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); 
+            const intro = new SpeechSynthesisUtterance("This game is powered by Salim Zed");
+            intro.pitch = 0.35; intro.rate = 0.75; intro.volume = 1; intro.lang = 'en-IN'; 
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.name.includes('Neural') || v.name.includes('Male')) || voices[0];
+            if (preferredVoice) intro.voice = preferredVoice;
+            window.speechSynthesis.speak(intro);
+        }
+    }
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreUI = document.getElementById('score-ui');
+    let config = { gravity: 0.45, jumpPower: -8.5, speed: 3.5, gap: 180 };
+    let state = { active: false, score: 0, best: localStorage.getItem('neonFlightBest') || 0, pipes: [], frame: 0, nextPipeFrame: 100, bgLayers: { stars: [], distant: [], buildings: [] }, introPlayed: false };
+    let bird = { x: 80, y: 0, v: 0, rot: 0 };
+
+    function initBG() {
+        for(let i=0; i<50; i++) state.bgLayers.stars.push({x: Math.random()*400, y: Math.random()*700, s: Math.random()*2});
+        for(let i=0; i<5; i++) state.bgLayers.distant.push({x: i*150, w: 100, h: 100+Math.random()*100});
+        for(let i=0; i<5; i++) state.bgLayers.buildings.push({x: i*250, w: 150, h: 200+Math.random()*200});
+    }
+
+    function drawBG() {
+        ctx.fillStyle = "#020205"; ctx.fillRect(0,0,canvas.width, canvas.height);
+        ctx.fillStyle = "#fff";
+        state.bgLayers.stars.forEach(s => { ctx.fillRect(s.x, s.y, s.s, s.s); if(state.active) s.x -= 0.3; if(s.x < 0) s.x = canvas.width; });
+        ctx.fillStyle = "#0a0a1a";
+        state.bgLayers.distant.forEach(b => { ctx.fillRect(b.x, canvas.height - b.h, b.w, b.h); if(state.active) b.x -= 0.6; if(b.x + b.w < 0) b.x = canvas.width; });
+        state.bgLayers.buildings.forEach(b => {
+            ctx.fillStyle = "#050510"; ctx.fillRect(b.x, canvas.height - b.h, b.w, b.h);
+            ctx.fillStyle = "rgba(0, 242, 255, 0.1)";
+            for(let r=0; r<b.h/40; r++) for(let c=0; c<b.w/40; c++) ctx.fillRect(b.x+c*40+10, canvas.height-b.h+r*40+10, 10, 10);
+            if(state.active) b.x -= 1.2; if(b.x + b.w < 0) b.x = canvas.width;
+        });
+    }
+
+    function spawnPipe() {
+        const minH = 100; const maxH = canvas.height - config.gap - minH;
+        const topHeight = minH + Math.random() * (maxH - minH);
+        state.pipes.push({ x: canvas.width + 100, top: topHeight, passed: false });
+        state.nextPipeFrame = state.frame + 80 + Math.random() * 60; 
+    }
+
+    function update() {
+        if(!state.active) { bird.y = canvas.height/2 + Math.sin(Date.now()/300)*20; return; }
+        bird.v += config.gravity; bird.y += bird.v;
+        let targetRot = Math.atan2(bird.v, config.speed * 2); bird.rot += (targetRot - bird.rot) * 0.15;
+        let currentSpeed = config.speed + (state.score * 0.05);
+        if(state.frame >= state.nextPipeFrame) spawnPipe();
+        state.pipes.forEach((p, i) => {
+            p.x -= currentSpeed;
+            let b = 10;
+            if(bird.x + 16 - b > p.x && bird.x - 16 + b < p.x + 70) {
+                if(bird.y - 16 + b < p.top || bird.y + 16 - b > p.top + config.gap) gameOver();
+            }
+            if(!p.passed && p.x < bird.x) { p.passed = true; state.score++; scoreUI.innerText = state.score; sounds.score.currentTime = 0; sounds.score.play(); }
+            if(p.x < -100) state.pipes.splice(i, 1);
+        });
+        if(bird.y > canvas.height || bird.y < 0) gameOver();
+        state.frame++;
+    }
+
+    function draw() {
+        ctx.clearRect(0,0,canvas.width, canvas.height); drawBG();
+        state.pipes.forEach(p => {
+            let grad = ctx.createLinearGradient(p.x, 0, p.x + 70, 0);
+            grad.addColorStop(0, '#330033'); grad.addColorStop(0.3, '#ff007b'); grad.addColorStop(0.5, '#ff66aa'); grad.addColorStop(1, '#330033');
+            ctx.fillStyle = grad; ctx.shadowBlur = 15; ctx.shadowColor = '#ff007b';
+            ctx.fillRect(p.x, 0, 70, p.top); ctx.fillRect(p.x, p.top + config.gap, 70, canvas.height);
+            ctx.fillStyle = "#fff"; ctx.fillRect(p.x-5, p.top-10, 80, 10); ctx.fillRect(p.x-5, p.top + config.gap, 80, 10); ctx.shadowBlur = 0;
+        });
+        ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(bird.rot); ctx.shadowBlur = 20; ctx.shadowColor = '#00f2ff'; ctx.fillStyle = '#00f2ff';
+        ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillRect(6, -4, 8, 5); ctx.restore();
+    }
+
+    function jump() { if(!state.active) return; bird.v = config.jumpPower; sounds.jump.currentTime = 0; sounds.jump.play(); }
+    function toggleSettings(show) { document.getElementById('settings').classList.toggle('hidden', !show); document.getElementById('menu').classList.toggle('hidden', show); }
+    document.getElementById('sens-slider').oninput = function() { config.jumpPower = -parseFloat(this.value); document.getElementById('sens-label').innerText = Math.round((this.value/9)*100) + "%"; };
+
+    function startGame() {
+        if(!state.introPlayed) { playCinematicVoice(); state.introPlayed = true; }
+        canvas.width = 400; canvas.height = 700; state.active = true; state.score = 0; state.frame = 0;
+        state.pipes = []; state.nextPipeFrame = 50; bird.y = canvas.height / 2; bird.v = 0;
+        scoreUI.innerText = "0"; document.getElementById('menu').classList.add('hidden'); document.getElementById('game-over').classList.add('hidden');
+        sounds.bgMusic.play().catch(e => console.log("Music interaction needed"));
+    }
+
+    function gameOver() {
+        if(!state.active) return; state.active = false; sounds.crash.play();
+        if(state.score > state.best) { state.best = state.score; localStorage.setItem('neonFlightBest', state.best); }
+        document.getElementById('final-score').innerText = state.score; document.getElementById('game-over').classList.remove('hidden');
+    }
+
+    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    window.addEventListener('mousedown', (e) => { if(e.target.tagName !== 'BUTTON') jump(); });
+    window.addEventListener('touchstart', (e) => { e.preventDefault(); if(e.target.tagName !== 'BUTTON') jump(); });
+    window.addEventListener('keydown', (e) => { if(e.code === 'Space') jump(); });
+
+    initBG(); document.getElementById('best-val').innerText = state.best; loop();
+    window.speechSynthesis.getVoices(); 
+</script>
+</body>
+</html>
